@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -std=c11 -O2 -Wall -Wextra -s
 TARGET = arkanoid
 SRC = main.c
-SDL2_ROOT ?= ../SDL2
+SDL2_ROOT ?= ../../SDL2
 
 ifeq ($(OS),Windows_NT)
     EXE = $(TARGET).exe
