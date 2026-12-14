@@ -15,7 +15,7 @@ typedef struct { float x, y, w, h; } Rect;
 typedef struct { Rect r; bool alive; Uint8 rgb[3]; } Brick;
 typedef struct {
     Rect paddle, ball;
-    float vx, vy, speed;
+    float vx, vy, speed, score_from, score_to, score_t, disp_score;
     Brick bricks[ROWS][COLS];
     int score, lives, left, state;
     bool stuck;
@@ -66,7 +66,7 @@ static void init_game(Game *g) {
         {235, 87, 87}, {242, 153, 74}, {242, 201, 76}, {47, 128, 237}, {39, 174, 96}
     };
     float x0 = (WIN_W - (COLS * BRICK_W + (COLS - 1) * BRICK_GAP)) * 0.5f;
-    *g = (Game){.paddle = {(WIN_W - PADDLE_W) * 0.5f, PADDLE_Y, PADDLE_W, PADDLE_H}, .lives = 3, .left = ROWS * COLS};
+    *g = (Game){.paddle = {(WIN_W - PADDLE_W) * 0.5f, PADDLE_Y, PADDLE_W, PADDLE_H}, .lives = 3, .left = ROWS * COLS, .score_t = 1.0f};
     for (int r = 0; r < ROWS; ++r)
         for (int c = 0; c < COLS; ++c)
             g->bricks[r][c] = (Brick){
@@ -77,6 +77,13 @@ static void init_game(Game *g) {
 }
 
 static void update(Game *g, float dt, const Uint8 *k) {
+    if (g->score_t < 1.0f) {
+        g->score_t = fminf(1.0f, g->score_t + dt * 2.5f);
+        float ease = 1.0f - powf(1.0f - g->score_t, 3.0f);
+        g->disp_score = g->score_from + (g->score_to - g->score_from) * ease;
+    } else {
+        g->disp_score = (float)g->score;
+    }
     if (g->state) return;
     float dir = (float)((k[SDL_SCANCODE_RIGHT] || k[SDL_SCANCODE_D]) - (k[SDL_SCANCODE_LEFT] || k[SDL_SCANCODE_A]));
     g->paddle.x = clampf(g->paddle.x + dir * 560.0f * dt, 0.0f, WIN_W - PADDLE_W);
@@ -115,6 +122,9 @@ static void update(Game *g, float dt, const Uint8 *k) {
                 if (!b->alive || !hit(g->ball, b->r)) continue;
                 b->alive = false;
                 g->score += (ROWS - r) * 10;
+                g->score_from = g->disp_score;
+                g->score_to = (float)g->score;
+                g->score_t = 0.0f;
                 float ox = fminf(g->ball.x + BALL_SIZE - b->r.x, b->r.x + b->r.w - g->ball.x);
                 float oy = fminf(g->ball.y + BALL_SIZE - b->r.y, b->r.y + b->r.h - g->ball.y);
                 if (ox < oy) g->vx = (g->ball.x < b->r.x) ? -fabsf(g->vx) : fabsf(g->vx);
@@ -130,7 +140,7 @@ next_step:;
 static void render(SDL_Renderer *ren, const Game *g) {
     SDL_SetRenderDrawColor(ren, 18, 20, 28, 255);
     SDL_RenderClear(ren);
-    draw_hud(ren, g->score, g->lives);
+    draw_hud(ren, (int)lroundf(g->disp_score), g->lives);
     for (int r = 0; r < ROWS; ++r)
         for (int c = 0; c < COLS; ++c)
             if (g->bricks[r][c].alive)
